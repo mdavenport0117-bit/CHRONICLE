@@ -22,162 +22,115 @@ button{background:#12344a;color:var(--white);border:1px solid #28617a;border-rad
 button.primary{background:#12516b;border-color:#48badb}button.danger{border-color:#81404e;background:#391e2b}button:disabled{opacity:.4;cursor:not-allowed}
 .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.tile{background:#071724;border:1px solid #17394e;border-radius:11px;padding:12px}.tile small{display:block;color:var(--muted);font-size:9px;letter-spacing:.14em}.tile strong{display:block;margin-top:5px;font-size:12px;font-weight:600}
 .sectionhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.sectionhead h2{font-size:17px;margin:0;letter-spacing:.04em}
-.entry{padding:13px 0;border-top:1px solid #1a3a4d}.entry:first-child{border-top:0}.entrytop{display:flex;justify-content:space-between;gap:12px}.entrytitle{font-weight:650}.entrydate{font-size:11px;color:var(--muted);margin-top:4px}.entryaudio{width:100%;margin-top:10px;height:36px}.transcript{margin-top:10px;padding:11px;background:#071724;border:1px solid #17394e;border-radius:10px;color:#d5edf8;font-size:13px;line-height:1.5;white-space:pre-wrap}.transcript-label{font-size:9px;letter-spacing:.16em;color:var(--cyan);font-weight:700;margin-bottom:6px}.live-transcript{margin:14px auto 0;max-width:560px;text-align:left;min-height:54px}.interim{color:#86a8ba}.entrybuttons{display:flex;gap:7px;margin-top:8px}.entrybuttons button{font-size:12px;padding:7px 10px}
+.entry{padding:13px 0;border-top:1px solid #1a3a4d}.entry:first-child{border-top:0}.entrytop{display:flex;justify-content:space-between;gap:12px}.entrytitle{font-weight:650}.entrydate{font-size:11px;color:var(--muted);margin-top:4px}.entryaudio{width:100%;margin-top:10px;height:36px}.transcript{margin-top:10px;padding:11px;background:#071724;border:1px solid #17394e;border-radius:10px;color:#d5edf8;font-size:13px;line-height:1.5;white-space:pre-wrap}.transcript-label{font-size:9px;letter-spacing:.16em;color:var(--cyan);font-weight:700;margin-bottom:6px}.entrybuttons{display:flex;gap:7px;margin-top:8px;flex-wrap:wrap}.entrybuttons button{font-size:12px;padding:7px 10px}
 .empty{color:var(--muted);font-size:13px;text-align:center;padding:22px 8px}.foot{text-align:center;color:#66889a;font-size:10px;letter-spacing:.12em;margin-top:25px}
-#notice{min-height:18px;color:var(--cyan);font-size:12px;text-align:center;margin-top:10px}
+#notice{min-height:18px;color:var(--cyan);font-size:12px;text-align:center;margin-top:10px}.progress{height:5px;background:#071724;border:1px solid #17394e;border-radius:99px;overflow:hidden;margin:10px auto 0;max-width:420px}.progress>div{height:100%;width:0;background:var(--cyan);transition:width .2s}
 @media(min-width:600px){main{padding-top:32px}.panel{padding:22px}}
 </style>
 </head>
 <body>
 <main>
-  <header class="top">
-    <div><div class="brand">CHRONICLE</div><div class="sub">PERSONAL LOG SYSTEM // V 0.2</div></div>
-    <div class="status" id="systemStatus">SYSTEM READY</div>
-  </header>
+  <header class="top"><div><div class="brand">CHRONICLE</div><div class="sub">PERSONAL LOG SYSTEM // V 0.3</div></div><div class="status" id="systemStatus">SYSTEM READY</div></header>
   <h1>Captain's Personal Log</h1>
   <p class="intro">Shipboard recording interface. Your memories remain aboard this device.</p>
-
   <section class="panel">
     <div class="label">AUDIO LOGGING // PRIMARY SYSTEM</div>
     <div class="recordarea">
       <div class="timer" id="timer">00:00:00</div>
       <button class="orb" id="recordBtn" aria-label="Start recording">●</button>
       <div id="recordHint" class="hint">STANDBY // READY TO RECEIVE LOG</div>
-      <div class="actions">
-        <button id="stopBtn" class="primary" disabled>■ Stop &amp; Save</button>
-      </div>
+      <div class="actions"><button id="stopBtn" class="primary" disabled>■ Stop &amp; Save</button></div>
       <div id="notice" role="status"></div>
-      <div class="transcript live-transcript" id="liveTranscript" aria-live="polite"><div class="transcript-label">LIVE TRANSCRIPTION</div><span id="liveText">TRANSCRIPTION STANDING BY.</span></div>
+      <div class="progress" id="progressWrap" hidden><div id="progressBar"></div></div>
     </div>
-    <div class="meta">
-      <div class="tile"><small>SHIP TIME</small><strong id="shipTime">--</strong></div>
-      <div class="tile"><small>ARCHIVE STATUS</small><strong id="archiveStatus">LOCAL // READY</strong></div>
-    </div>
+    <div class="meta"><div class="tile"><small>SHIP TIME</small><strong id="shipTime">--</strong></div><div class="tile"><small>ARCHIVE STATUS</small><strong id="archiveStatus">LOCAL // READY</strong></div></div>
   </section>
-
-  <section class="panel">
-    <div class="sectionhead"><h2>LOG ARCHIVE</h2><span class="label" id="logCount">0 RECORDS</span></div>
-    <div id="entries"><div class="empty">NO LOGS FOUND<br>Begin a recording to create your first archive entry.</div></div>
-  </section>
-  <div class="foot">LOCAL ARCHIVE ONLY // CHRONICLE SYSTEMS</div>
+  <section class="panel"><div class="sectionhead"><h2>LOG ARCHIVE</h2><span class="label" id="logCount">0 RECORDS</span></div><div id="entries"><div class="empty">NO LOGS FOUND<br>Begin a recording to create your first archive entry.</div></div></section>
+  <div class="foot">LOCAL ARCHIVE ONLY // ON-DEVICE TRANSCRIPTION</div>
 </main>
-<script>
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+
 const DB_NAME='chronicle-local-v1', STORE='logs';
-let db, recorder, chunks=[], startedAt=0, timerHandle=null, elapsed=0;
-let recognition=null, transcriptFinal='', transcriptInterim='', recordingActive=false, recognitionAvailable=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+let db, recorder, chunks=[], startedAt=0, timerHandle=null, elapsed=0, transcriber=null, modelLoading=null;
+const activeTranscriptions=new Set();
 const $=id=>document.getElementById(id);
-function openDB(){return new Promise((resolve,reject)=>{
-  const req=indexedDB.open(DB_NAME,1);
-  req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});};
-  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
-});}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 function tx(mode='readonly'){return db.transaction(STORE,mode).objectStore(STORE);}
 function allLogs(){return new Promise((resolve,reject)=>{const r=tx().getAll();r.onsuccess=()=>resolve(r.result.sort((a,b)=>b.created-a.created));r.onerror=()=>reject(r.error);});}
 function addLog(log){return new Promise((resolve,reject)=>{const r=tx('readwrite').add(log);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function updateLog(id,changes){return new Promise((resolve,reject)=>{const store=tx('readwrite'),get=store.get(id);get.onsuccess=()=>{if(!get.result){resolve();return;}Object.assign(get.result,changes);const put=store.put(get.result);put.onsuccess=resolve;put.onerror=()=>reject(put.error);};get.onerror=()=>reject(get.error);});}
 function deleteLog(id){return new Promise((resolve,reject)=>{const r=tx('readwrite').delete(id);r.onsuccess=resolve;r.onerror=()=>reject(r.error);});}
 function fmt(ms){let s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;return [h,m,ss].map(n=>String(n).padStart(2,'0')).join(':');}
 function dateText(ts){return new Date(ts).toLocaleString([], {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}
 function notice(t){$('notice').textContent=t;}
 function setRecording(on){$('recordBtn').classList.toggle('recording',on);$('recordBtn').textContent=on?'◼':'●';$('recordBtn').disabled=on;$('stopBtn').disabled=!on;$('systemStatus').textContent=on?'RECORDING':'SYSTEM READY';$('recordHint').textContent=on?'RECORDING IN PROGRESS // CAPTURE ACTIVE':'STANDBY // READY TO RECEIVE LOG';}
-function updateLiveTranscript(){
-  const target=$('liveText');
-  if(!target)return;
-  target.innerHTML='';
-  const finalSpan=document.createElement('span');finalSpan.textContent=transcriptFinal;
-  const interimSpan=document.createElement('span');interimSpan.className='interim';interimSpan.textContent=transcriptInterim;
-  target.append(finalSpan,interimSpan);
-  if(!transcriptFinal&&!transcriptInterim)target.textContent=recordingActive?'LISTENING FOR SPEECH…':'TRANSCRIPTION STANDING BY.';
+function setProgress(p){$('progressWrap').hidden=false;$('progressBar').style.width=Math.max(0,Math.min(100,p))+'%';}
+async function getTranscriber(){
+  if(transcriber)return transcriber;
+  if(modelLoading)return modelLoading;
+  modelLoading=(async()=>{
+    notice('SHIP COMPUTER // LOADING LOCAL SPEECH MODEL. FIRST LOAD REQUIRES INTERNET.');
+    env.allowLocalModels=false; env.useBrowserCache=true;
+    const pipe=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny.en',{dtype:'q8',progress_callback:(p)=>{if(p.status==='progress'&&p.total){setProgress((p.loaded/p.total)*100);}}});
+    transcriber=pipe;return pipe;
+  })();
+  try{return await modelLoading;}finally{modelLoading=null;}
 }
-function startSpeechRecognition(){
-  const SpeechAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SpeechAPI){notice('Audio recording active. Live transcription is not supported by this browser.');return;}
+async function decodeTo16k(blob){
+  const bytes=await blob.arrayBuffer();
+  const AudioCtx=window.AudioContext||window.webkitAudioContext;
+  const ctx=new AudioCtx();
   try{
-    recognition=new SpeechAPI();
-    recognition.lang='en-US';
-    recognition.continuous=true;
-    recognition.interimResults=true;
-    recognition.maxAlternatives=1;
-    recognition.onresult=(event)=>{
-      transcriptInterim='';
-      for(let i=event.resultIndex;i<event.results.length;i++){
-        const text=event.results[i][0].transcript;
-        if(event.results[i].isFinal)transcriptFinal+=text.trim()+' ';
-        else transcriptInterim+=text;
-      }
-      updateLiveTranscript();
-    };
-    recognition.onerror=(event)=>{
-      if(event.error==='not-allowed'||event.error==='service-not-allowed'){
-        notice('Microphone recording continues, but speech recognition permission was denied.');
-      }else if(event.error!=='no-speech'&&event.error!=='aborted'){
-        notice('Recording continues. Speech recognition issue: '+event.error);
-      }
-    };
-    recognition.onend=()=>{
-      if(recordingActive){
-        try{recognition.start();}catch(e){}
-      }
-    };
-    recognition.start();
-  }catch(e){
-    notice('Recording active. Could not start speech recognition: '+e.message);
-  }
+    const audio=await ctx.decodeAudioData(bytes.slice(0));
+    const length=audio.length, channels=audio.numberOfChannels, mono=new Float32Array(length);
+    for(let c=0;c<channels;c++){const data=audio.getChannelData(c);for(let i=0;i<length;i++)mono[i]+=data[i]/channels;}
+    const targetLength=Math.ceil(length*16000/audio.sampleRate), output=new Float32Array(targetLength), ratio=audio.sampleRate/16000;
+    for(let i=0;i<targetLength;i++){const pos=i*ratio,left=Math.floor(pos),frac=pos-left;const a=mono[Math.min(left,length-1)],b=mono[Math.min(left+1,length-1)];output[i]=a+(b-a)*frac;}
+    return output;
+  }finally{await ctx.close();}
+}
+async function transcribeLog(id,blob){
+  if(activeTranscriptions.has(id))return;
+  activeTranscriptions.add(id);
+  try{
+    $('systemStatus').textContent='TRANSCRIBING';notice('SHIP COMPUTER // PREPARING AUDIO FOR LOCAL TRANSCRIPTION.');
+    const audio=await decodeTo16k(blob);
+    if(!audio.length)throw new Error('The saved audio could not be decoded.');
+    const asr=await getTranscriber();notice('SHIP COMPUTER // TRANSCRIBING ON THIS DEVICE.');setProgress(0);
+    const result=await asr(audio,{chunk_length_s:30,stride_length_s:5});
+    const transcript=(result.text||'').trim();
+    await updateLog(id,{transcript,transcriptionStatus:transcript?'complete':'empty'});
+    notice(transcript?'TRANSCRIPTION COMPLETE // STORED LOCALLY.':'NO CLEAR SPEECH DETECTED IN THIS RECORDING.');
+  }catch(err){console.error(err);await updateLog(id,{transcriptionStatus:'error',transcriptionError:err.message||'Unknown transcription error'});notice('TRANSCRIPTION FAILED: '+(err.message||'Check connection and available memory, then retry.'));}
+  finally{activeTranscriptions.delete(id);$('systemStatus').textContent='SYSTEM READY';$('progressWrap').hidden=true;$('progressBar').style.width='0';await renderLogs();}
 }
 async function startRecording(){
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){notice('This browser does not support audio recording. Try Chrome on Android.');return;}
   try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    chunks=[];transcriptFinal='';transcriptInterim='';recordingActive=true;updateLiveTranscript();
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];
     recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
     recorder.onstop=async()=>{
-      stream.getTracks().forEach(t=>t.stop());
-      recordingActive=false;
-      if(recognition){try{recognition.onend=null;recognition.stop();}catch(e){} recognition=null;}
-      const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
-      if(blob.size){
-        const now=Date.now();
-        const transcript=(transcriptFinal+transcriptInterim).trim();
-        await addLog({created:now,title:'Personal Log — '+dateText(now),duration:Date.now()-startedAt,mime:blob.type,audio:blob,transcript:transcript,transcriptionStatus:recognitionAvailable?'captured':'unsupported'});
-        await renderLogs();
-        $('liveText').textContent=transcript?'TRANSCRIPTION SAVED WITH LOG.':'NO SPEECH TRANSCRIPT CAPTURED.';
-        notice('LOG AND TRANSCRIPT SAVED TO LOCAL ARCHIVE.');
-      }else notice('No audio was captured.');
+      stream.getTracks().forEach(t=>t.stop());const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+      if(blob.size){const now=Date.now();const id=await addLog({created:now,title:'Personal Log — '+dateText(now),duration:Date.now()-startedAt,mime:blob.type,audio:blob,transcript:'',transcriptionStatus:'pending'});await renderLogs();notice('AUDIO LOG SECURED LOCALLY // TRANSCRIPTION QUEUED.');transcribeLog(id,blob);}
+      else notice('No audio was captured.');
       setRecording(false);
     };
-    recorder.start();startedAt=Date.now();elapsed=0;$('timer').textContent='00:00:00';timerHandle=setInterval(()=>{$('timer').textContent=fmt(Date.now()-startedAt);},250);
-    setRecording(true);
-    if(recognitionAvailable){startSpeechRecognition();notice('Microphone active. Speak naturally; transcription is running.');}
-    else notice('Microphone active. Audio will save, but this browser does not support live transcription.');
-  }catch(e){recordingActive=false;notice(e.name==='NotAllowedError'?'Microphone permission was denied. Allow microphone access and try again.':'Unable to start microphone: '+e.message);}
+    recorder.start();startedAt=Date.now();elapsed=0;$('timer').textContent='00:00:00';timerHandle=setInterval(()=>{$('timer').textContent=fmt(Date.now()-startedAt);},250);setRecording(true);notice('MICROPHONE ACTIVE // AUDIO STAYS ON THIS DEVICE.');
+  }catch(e){notice(e.name==='NotAllowedError'?'Microphone permission was denied. Allow microphone access and try again.':'Unable to start microphone: '+e.message);}
 }
-function stopRecording(){
-  if(recorder&&recorder.state!=='inactive'){
-    clearInterval(timerHandle);$('timer').textContent=fmt(Date.now()-startedAt);
-    recordingActive=false;
-    if(recognition){try{recognition.onend=null;recognition.stop();}catch(e){}}
-    setRecording(false);recorder.stop();
-  }
-}
+function stopRecording(){if(recorder&&recorder.state!=='inactive'){clearInterval(timerHandle);$('timer').textContent=fmt(Date.now()-startedAt);setRecording(false);recorder.stop();}}
 async function renderLogs(){
-  const logs=await allLogs();$('logCount').textContent=logs.length+' RECORD'+(logs.length===1?'':'S');
-  $('archiveStatus').textContent='LOCAL // '+logs.length+' SAVED';
-  const root=$('entries');root.innerHTML='';
+  const logs=await allLogs();$('logCount').textContent=logs.length+' RECORD'+(logs.length===1?'':'S');$('archiveStatus').textContent='LOCAL // '+logs.length+' SAVED';const root=$('entries');root.innerHTML='';
   if(!logs.length){root.innerHTML='<div class="empty">NO LOGS FOUND<br>Begin a recording to create your first archive entry.</div>';return;}
   for(const log of logs){
-    const item=document.createElement('article');item.className='entry';
-    const top=document.createElement('div');top.className='entrytop';
-    const info=document.createElement('div');const title=document.createElement('div');title.className='entrytitle';title.textContent=log.title;
-    const date=document.createElement('div');date.className='entrydate';date.textContent=dateText(log.created)+' · '+fmt(log.duration||0);
-    info.append(title,date);top.append(info);item.append(top);
+    const item=document.createElement('article');item.className='entry';const top=document.createElement('div');top.className='entrytop';const info=document.createElement('div');const title=document.createElement('div');title.className='entrytitle';title.textContent=log.title;const date=document.createElement('div');date.className='entrydate';date.textContent=dateText(log.created)+' · '+fmt(log.duration||0);info.append(title,date);top.append(info);item.append(top);
     const audio=document.createElement('audio');audio.className='entryaudio';audio.controls=true;audio.preload='none';audio.src=URL.createObjectURL(log.audio);item.append(audio);
-    const transcriptBox=document.createElement('div');transcriptBox.className='transcript';
-    const transcriptLabel=document.createElement('div');transcriptLabel.className='transcript-label';transcriptLabel.textContent='TRANSCRIPT';
-    const transcriptText=document.createElement('div');transcriptText.textContent=log.transcript||'No transcript was captured for this log.';
-    transcriptBox.append(transcriptLabel,transcriptText);item.append(transcriptBox);
-    const buttons=document.createElement('div');buttons.className='entrybuttons';
-    const rename=document.createElement('button');rename.textContent='Rename';rename.onclick=async()=>{const n=prompt('Enter a title for this log:',log.title);if(n&&n.trim()){const r=tx('readwrite').get(log.id);r.onsuccess=()=>{const v=r.result;v.title=n.trim();tx('readwrite').put(v);renderLogs();};}};
-    const del=document.createElement('button');del.className='danger';del.textContent='Delete';del.onclick=async()=>{if(confirm('Permanently delete this recording from this device?')){await deleteLog(log.id);renderLogs();}};
-    buttons.append(rename,del);item.append(buttons);root.append(item);
+    const transcriptBox=document.createElement('div');transcriptBox.className='transcript';const transcriptLabel=document.createElement('div');transcriptLabel.className='transcript-label';transcriptLabel.textContent='SHIP COMPUTER TRANSCRIPT';const transcriptText=document.createElement('div');
+    transcriptText.textContent=log.transcript||(log.transcriptionStatus==='pending'?'Transcription queued or processing…':log.transcriptionStatus==='error'?'Transcription could not complete: '+(log.transcriptionError||'Unknown error'):'No transcript yet.');transcriptBox.append(transcriptLabel,transcriptText);item.append(transcriptBox);
+    const buttons=document.createElement('div');buttons.className='entrybuttons';const rename=document.createElement('button');rename.textContent='Rename';rename.onclick=async()=>{const n=prompt('Enter a title for this log:',log.title);if(n&&n.trim()){await updateLog(log.id,{title:n.trim()});renderLogs();}};
+    if(!log.transcript){const retry=document.createElement('button');retry.textContent=activeTranscriptions.has(log.id)?'Transcribing…':'Transcribe';retry.disabled=activeTranscriptions.has(log.id);retry.onclick=()=>transcribeLog(log.id,log.audio);buttons.append(retry);}
+    const del=document.createElement('button');del.className='danger';del.textContent='Delete';del.onclick=async()=>{if(confirm('Permanently delete this recording from this device?')){await deleteLog(log.id);renderLogs();}};buttons.append(rename,del);item.append(buttons);root.append(item);
   }
 }
 function updateClock(){$('shipTime').textContent=new Date().toLocaleString([], {weekday:'short',hour:'2-digit',minute:'2-digit'});}
